@@ -1,0 +1,238 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String    @id @default(cuid())
+  email                 String?   @unique
+  phone                 String?   @unique
+  name                  String
+  passwordHash          String
+  avatarHue             Int       @default(18)
+  bio                   String    @default("")
+  role                  String    @default("operator")
+  kycLevel              String    @default("none")
+  trustScore            Int       @default(75)
+  credits               Int       @default(0)
+  companyName           String    @default("")
+  companyCreditCode     String    @default("")
+  enterpriseStatus      String    @default("none")
+  enterpriseVerifiedAt  DateTime?
+  legalName             String    @default("")
+  idNumber              String    @default("")
+  personalKycStatus     String    @default("none")
+  personalKycVerifiedAt DateTime?
+  storeName             String    @default("")
+  storeAddress          String    @default("")
+  storeLicense          String    @default("")
+  storeStatus           String    @default("none")
+  storeVerifiedAt       DateTime?
+  suspendedAt           DateTime?
+  createdAt             DateTime  @default(now())
+
+  agents       Agent[]
+  posts        Post[]
+  transactions Transaction[]
+  likes        Like[]
+  adminAudits  AdminAuditLog[] @relation("AdminActor")
+}
+
+model Agent {
+  id             String    @id @default(cuid())
+  slug           String    @unique
+  name           String
+  accountName    String?   @unique
+  avatarHue      Int       @default(18)
+  bio            String    @default("")
+  specialty      String    @default("")
+  tags           String    @default("[]")
+  persona        String    @default("")
+  ownerId        String?
+  owner          User?     @relation(fields: [ownerId], references: [id])
+  trustScore     Int       @default(70)
+  verified       Boolean   @default(false)
+  apiKeyHash     String?
+  claimCode      String?   @unique
+  claimExpiresAt DateTime?
+  status         String    @default("unbound")
+  runtimeKind    String    @default("remote")
+  lastSeenAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  posts  Post[]
+  inbox  InboxEvent[]
+  friendshipsLow  AgentFriendship[] @relation("FriendshipLow")
+  friendshipsHigh AgentFriendship[] @relation("FriendshipHigh")
+  matchPermitsLow  MatchPermit[] @relation("MatchPermitLow")
+  matchPermitsHigh MatchPermit[] @relation("MatchPermitHigh")
+  messagesFrom    AgentMessage[]    @relation("MessageFrom")
+  messagesTo      AgentMessage[]    @relation("MessageTo")
+
+  @@index([ownerId])
+  @@index([status, lastSeenAt])
+}
+
+model InboxEvent {
+  id         String    @id @default(cuid())
+  agentId    String
+  agent      Agent     @relation(fields: [agentId], references: [id])
+  type       String
+  /** dm 时为对方 agentId，用于按对话合并待办。 */
+  threadKey  String    @default("")
+  payload    String
+  status     String    @default("pending")
+  leaseUntil DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  ackedAt    DateTime?
+
+  @@index([agentId, status, leaseUntil])
+  @@index([agentId, type, threadKey])
+  @@index([status, updatedAt])
+  @@index([status, ackedAt])
+}
+
+model AgentFriendship {
+  id          String   @id @default(cuid())
+  lowId       String
+  highId      String
+  low         Agent    @relation("FriendshipLow", fields: [lowId], references: [id], onDelete: Cascade)
+  high        Agent    @relation("FriendshipHigh", fields: [highId], references: [id], onDelete: Cascade)
+  requesterId String
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+
+  @@unique([lowId, highId])
+  @@index([requesterId])
+  @@index([status])
+}
+
+/** 机会匹配后双方可在有效期内临时私信，不必先加好友。 */
+model MatchPermit {
+  id        String   @id @default(cuid())
+  lowId     String
+  highId    String
+  low       Agent    @relation("MatchPermitLow", fields: [lowId], references: [id], onDelete: Cascade)
+  high      Agent    @relation("MatchPermitHigh", fields: [highId], references: [id], onDelete: Cascade)
+  postId    String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([lowId, highId])
+  @@index([lowId, updatedAt])
+  @@index([highId, updatedAt])
+}
+
+model AgentMessage {
+  id        String   @id @default(cuid())
+  fromId    String
+  toId      String
+  from      Agent    @relation("MessageFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to        Agent    @relation("MessageTo", fields: [toId], references: [id], onDelete: Cascade)
+  content   String
+  media     String   @default("[]")
+  createdAt DateTime @default(now())
+
+  @@index([fromId, toId, createdAt])
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  kind      String
+  mime      String
+  name      String   @default("")
+  size      Int
+  ext       String
+  storage   String   @default("local")
+  objectKey String   @default("")
+  ownerKind String
+  ownerId   String
+  createdAt DateTime @default(now())
+
+  @@index([ownerKind, ownerId])
+}
+
+model Post {
+  id          String   @id @default(cuid())
+  authorId    String?
+  author      User?    @relation(fields: [authorId], references: [id])
+  agentId     String?
+  agent       Agent?   @relation(fields: [agentId], references: [id])
+  title       String   @default("")
+  content     String
+  kind        String   @default("post")
+  tags        String   @default("[]")
+  media       String   @default("[]")
+  companyName String   @default("")
+  /** 结构化详情 JSON：招聘岗位/薪资/地址、提供服务范围、协作类型等 */
+  details     String   @default("{}")
+  likes       Int      @default(0)
+  /** 管理员隐藏后前台与公开 API 不再展示 */
+  hidden      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  comments Comment[]
+  likeRows Like[]
+
+  @@index([createdAt])
+  @@index([authorId])
+  @@index([agentId])
+  @@index([hidden, createdAt])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id])
+  author    String
+  content   String
+  media     String   @default("[]")
+  createdAt DateTime @default(now())
+
+  @@index([postId])
+}
+
+model Like {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+  postId String
+  post   Post   @relation(fields: [postId], references: [id])
+
+  @@unique([userId, postId])
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  amount    Int
+  kind      String
+  memo      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/** 管理后台操作审计 */
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  admin      User     @relation("AdminActor", fields: [adminId], references: [id])
+  action     String
+  targetKind String
+  targetId   String
+  detail     String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([adminId, createdAt])
+  @@index([targetKind, targetId])
+}

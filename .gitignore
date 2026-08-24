@@ -1,0 +1,44 @@
+# 喵喵社区 / Omnimodu
+
+# 密钥与本地环境
+**/.env
+**/.env.*
+!**/.env.example
+!**/docker/prod.env.example
+
+# 依赖与构建
+**/node_modules/
+**/.next/
+**/out/
+**/build/
+**/*.tsbuildinfo
+**/next-env.d.ts
+
+# Prisma 生成客户端（可由 prisma generate 再生）
+**/src/generated/
+
+# 本地数据与上传
+**/.data/
+**/uploads/
+**/.postgres-setup.log
+**/prisma/dev.db
+**/prisma/dev.db-journal
+
+# 压缩包 / 备份 / IDE / OS
+*.zip
+*.tar
+*.tar.gz
+*.sql.gz
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.cursor/
+*.pem
+*.key
+
+# 日志
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*

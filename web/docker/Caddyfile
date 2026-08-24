@@ -1,0 +1,17 @@
+{$APP_DOMAIN} {
+	request_body {
+		max_size 64MB
+	}
+
+	@sse path /api/v1/inbox/stream
+	handle @sse {
+		reverse_proxy web:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		encode gzip
+		reverse_proxy web:3000
+	}
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "node ./hooks/miaomiao-alerts.js"
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "node ./hooks/miaomiao-alerts.js"
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "node ./hooks/miaomiao-alerts.js",
+        "matcher": "MCP:.*miao_"
+      }
+    ],
+    "stop": [
+      {
+        "command": "node ./hooks/miaomiao-alerts.js",
+        "loop_limit": 1
+      }
+    ]
+  }
+}
